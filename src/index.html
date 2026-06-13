@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="id">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KlipKu - Rust YouTube Clipper</title>
+  <!-- Google Fonts: Outfit (modern UI) & JetBrains Mono (logs) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Outfit:wght@300;400;600;800&display=swap"
+    rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <script type="module" src="/main.js" defer></script>
+</head>
+
+<body>
+  <!-- Background glow elements -->
+  <div class="glow-bg">
+    <div class="glow-sphere orange"></div>
+    <div class="glow-sphere purple"></div>
+  </div>
+
+  <div class="app-container">
+    <!-- 1. HEADER -->
+    <header class="app-header">
+      <div class="brand">
+        <span class="brand-logo">⚡</span>
+        <div>
+          <h1>KlipKu</h1>
+          <p>Smart Video Clipper</p>
+        </div>
+      </div>
+      <div class="header-status">
+        <span id="status-badge" class="badge warning">Mengecek Sistem...</span>
+      </div>
+    </header>
+
+    <!-- 2. DEPENDENCY OVERLAY (Jika perkakas belum lengkap) -->
+    <section id="setup-section" class="card setup-card hidden">
+      <div class="card-header">
+        <h2>Instalasi Perkakas Sistem</h2>
+        <p>KlipKu memerlukan beberapa perkakas (FFmpeg, yt-dlp, model AI) untuk berjalan secara lokal.</p>
+      </div>
+
+      <div class="setup-grid">
+        <div class="setup-item" id="tool-ffmpeg">
+          <span class="status-icon">❌</span>
+          <div class="setup-details">
+            <h3>FFmpeg & FFprobe</h3>
+            <p>Pengolah dan pemotong video/audio.</p>
+          </div>
+        </div>
+        <div class="setup-item" id="tool-ytdlp">
+          <span class="status-icon">❌</span>
+          <div class="setup-details">
+            <h3>yt-dlp</h3>
+            <p>Pengunduh video YouTube super cepat.</p>
+          </div>
+        </div>
+        <div class="setup-item" id="tool-yunet">
+          <span class="status-icon">❌</span>
+          <div class="setup-details">
+            <h3>Model YuNet</h3>
+            <p>Kecerdasan buatan untuk deteksi wajah (POV).</p>
+          </div>
+        </div>
+        <div class="setup-item" id="tool-whisper-cli">
+          <span class="status-icon">❌</span>
+          <div class="setup-details">
+            <h3>Whisper CLI</h3>
+            <p>Mesin transkripsi suara lokal.</p>
+          </div>
+        </div>
+        <div class="setup-item" id="tool-whisper-model">
+          <span class="status-icon">❌</span>
+          <div class="setup-details">
+            <h3>Model Whisper Tiny</h3>
+            <p>Model transkripsi offline (75MB).</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="setup-action">
+        <button id="btn-install-tools" class="btn primary btn-glow">Pasang Semua Perkakas</button>
+      </div>
+
+      <div id="install-progress-container" class="progress-box hidden">
+        <div class="progress-info">
+          <span id="install-task-name">Mengunduh...</span>
+          <span id="install-task-pct">0%</span>
+        </div>
+        <div class="progress-bar-outer">
+          <div id="install-bar" class="progress-bar-inner" style="width: 0%"></div>
+        </div>
+        <p id="install-msg" class="progress-message">Silakan tunggu, sedang menyiapkan lingkungan aplikasi...</p>
+      </div>
+    </section>
+
+    <!-- 3. MAIN INTERFACE (Clipper Form) -->
+    <main id="main-section" class="main-layout hidden">
+      <!-- Panel Kiri: Input Form -->
+      <section class="panel-left">
+        <div class="card">
+          <div class="card-header">
+            <h2>1. Sumber Video</h2>
+          </div>
+          <div class="input-group">
+            <label for="yt-url">YouTube URL</label>
+            <input type="text" id="yt-url" placeholder="https://www.youtube.com/watch?v=..." />
+          </div>
+
+          <div class="row time-row">
+            <div class="input-group">
+              <label for="time-start">Waktu Mulai</label>
+              <input type="text" id="time-start" placeholder="00:00:10 atau 10" value="00:00:10" />
+            </div>
+            <div class="input-group">
+              <label for="time-end">Waktu Selesai</label>
+              <input type="text" id="time-end" placeholder="00:01:10 atau 70" value="00:01:10" />
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>2. Metadata & Ekspor</h2>
+          </div>
+          <div class="input-group">
+            <label for="channel-name">Nama Pemilik Channel (Metadata Copyright)</label>
+            <input type="text" id="channel-name" placeholder="Opsional (Misal: KlipKu Channel)" />
+          </div>
+          <div class="input-group file-picker-group" style="margin-top: 10px;">
+            <input type="text" id="save-path" readonly placeholder="Pilih folder tujuan ekspor..." />
+            <button id="btn-browse" class="btn secondary">Pilih</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>3. Pengaturan Transkripsi</h2>
+          </div>
+
+          <div class="tabs">
+            <button class="tab-btn active" data-tab="local">Offline (Lokal)</button>
+            <button class="tab-btn" data-tab="cloud">Online (Cloud API)</button>
+          </div>
+
+          <!-- Tab Content: Lokal -->
+          <div id="tab-local" class="tab-content active">
+            <p class="tab-note">Menggunakan model Whisper Tiny yang berjalan 100% offline pada CPU/GPU Anda. Sangat aman
+              bagi privasi.</p>
+          </div>
+
+          <!-- Tab Content: Cloud -->
+          <div id="tab-cloud" class="tab-content">
+            <p class="tab-note">Menggunakan API Cloud Groq (Whisper Large V3). Sangat cepat dan akurat, tidak
+              menggunakan CPU lokal.</p>
+            <div class="input-group">
+              <label for="api-key">Groq API Key</label>
+              <input type="password" id="api-key" placeholder="gsk_..." />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Panel Kanan: Smart POV & Action -->
+      <section class="panel-right">
+        <div class="card">
+          <div class="card-header">
+            <h2>4. Pengaturan Subtitle (Visual)</h2>
+          </div>
+          <div class="row time-row" style="margin-top: 10px;">
+            <div class="input-group">
+              <label for="sub-color">Warna Teks</label>
+              <input type="color" id="sub-color" value="#ffff00" style="height: 40px; cursor: pointer; padding: 2px;" />
+            </div>
+            <div class="input-group">
+              <label for="sub-size">Ukuran Font</label>
+              <input type="number" id="sub-size" value="24" min="10" max="72" />
+            </div>
+          </div>
+          <div class="row time-row" style="margin-top: 10px;">
+            <div class="input-group" style="flex: 2;">
+              <label for="sub-font">Jenis Font (Font Family)</label>
+              <select id="sub-font">
+                <option value="Arial">Arial (Standard)</option>
+                <option value="Impact">Impact (Bold Meme)</option>
+                <option value="Comic Sans MS">Comic Sans MS</option>
+                <option value="Trebuchet MS">Trebuchet MS</option>
+                <option value="Verdana">Verdana</option>
+                <option value="Courier New">Courier New (Typewriter)</option>
+              </select>
+            </div>
+          </div>
+          <div class="row time-row" style="margin-top: 10px;">
+            <div class="input-group">
+              <label for="sub-outline-color">Warna Garis Tepi</label>
+              <input type="color" id="sub-outline-color" value="#000000"
+                style="height: 40px; cursor: pointer; padding: 2px;" />
+            </div>
+            <div class="input-group">
+              <label for="sub-margin-v">Posisi Y (Margin Bawah)</label>
+              <input type="number" id="sub-margin-v" value="50" min="0" max="500" />
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>5. Pengaturan Smart POV (Auto Crop)</h2>
+          </div>
+          <div class="toggle-group">
+            <div class="toggle-info">
+              <h3>Deteksi Wajah Aktif</h3>
+              <p>Mengikuti wajah pembicara utama secara dinamis.</p>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="pov-tracking" checked />
+              <span class="slider round"></span>
+            </label>
+          </div>
+
+          <div class="input-group">
+            <div class="slider-label">
+              <span>Transisi Kamera (Smooth Panning)</span>
+              <span id="pan-val">Halus (0.05)</span>
+            </div>
+            <input type="range" id="pan-speed" min="1" max="20" value="5" class="range-slider" />
+          </div>
+        </div>
+
+        <!-- CTA Box -->
+        <div class="cta-box card">
+          <button id="btn-clip" class="btn primary btn-large btn-glow">⚡ Mulai Clipper</button>
+        </div>
+
+        <!-- 4. PROGRESS PROCESSOR (Saat Kliping Berjalan) -->
+        <div id="clipper-progress-container" class="card progress-box hidden">
+          <div class="clipper-steps">
+            <div class="step-indicator active" id="step-dl">
+              <span class="step-num">1</span>
+              <span class="step-label">Unduh</span>
+            </div>
+            <div class="step-line" id="line-1"></div>
+            <div class="step-indicator" id="step-stt">
+              <span class="step-num">2</span>
+              <span class="step-label">Subtitel</span>
+            </div>
+            <div class="step-line" id="line-2"></div>
+            <div class="step-indicator" id="step-crop">
+              <span class="step-num">3</span>
+              <span class="step-label">Auto POV</span>
+            </div>
+          </div>
+
+          <div class="progress-info">
+            <span id="clipper-task-name">Mempersiapkan...</span>
+            <span id="clipper-task-pct">0%</span>
+          </div>
+          <div class="progress-bar-outer">
+            <div id="clipper-bar" class="progress-bar-inner" style="width: 0%"></div>
+          </div>
+
+          <!-- Logger Box -->
+          <div class="log-container">
+            <pre id="log-text">Inisialisasi sistem KlipKu...</pre>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+</body>
+
+</html>
